@@ -1,5 +1,6 @@
 
 const EventEnquiry = require("../models/EventEnquiry");
+const crypto = require("crypto");
 
 // CUSTOMER: CREATE EVENT ENQUIRY
 const createEventEnquiry = async (req, res) => {
@@ -58,7 +59,10 @@ const createEventEnquiry = async (req, res) => {
     }
 
     // Guests validation
-    if (!Number.isInteger(Number(guests)) || Number(guests) < 1) {
+    if (
+      !Number.isInteger(Number(guests)) ||
+      Number(guests) < 1
+    ) {
       return res.status(400).json({
         success: false,
         message: "Enter a valid number of guests",
@@ -70,12 +74,18 @@ const createEventEnquiry = async (req, res) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    if (Number.isNaN(selectedDate.getTime()) || selectedDate < today) {
+    if (
+      Number.isNaN(selectedDate.getTime()) ||
+      selectedDate < today
+    ) {
       return res.status(400).json({
         success: false,
         message: "Event date cannot be in the past",
       });
     }
+
+    // Generate secure payment token
+    const paymentToken = crypto.randomBytes(32).toString("hex");
 
     // Save enquiry in MongoDB
     const enquiry = await EventEnquiry.create({
@@ -87,12 +97,18 @@ const createEventEnquiry = async (req, res) => {
       eventTime,
       guests: Number(guests),
       message: message?.trim() || "",
+      paymentToken,
     });
+
+    // Hide token from enquiry object
+    const enquiryResponse = enquiry.toObject();
+    delete enquiryResponse.paymentToken;
 
     return res.status(201).json({
       success: true,
       message: "Event enquiry submitted successfully",
-      enquiry,
+      enquiry: enquiryResponse,
+      paymentToken,
     });
   } catch (error) {
     console.error("Create Event Enquiry Error:", error);
@@ -107,7 +123,8 @@ const createEventEnquiry = async (req, res) => {
 // ADMIN: GET ALL EVENT ENQUIRIES
 const getAllEventEnquiries = async (req, res) => {
   try {
-    const enquiries = await EventEnquiry.find().sort({ createdAt: -1 });
+    const enquiries = await EventEnquiry.find()
+      .sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
@@ -136,7 +153,6 @@ const updateEventEnquiryStatus = async (req, res) => {
       "cancelled",
     ];
 
-    // Validate status
     if (!allowedStatuses.includes(status)) {
       return res.status(400).json({
         success: false,
@@ -144,7 +160,6 @@ const updateEventEnquiryStatus = async (req, res) => {
       });
     }
 
-    // Find and update enquiry
     const enquiry = await EventEnquiry.findByIdAndUpdate(
       req.params.id,
       { status },
@@ -169,6 +184,65 @@ const updateEventEnquiryStatus = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update event enquiry status",
+    });
+  }
+};
+
+// ADMIN: SET EVENT BOOKING AMOUNT
+const setEventBookingAmount = async (req, res) => {
+  try {
+    const { bookingAmount } = req.body;
+
+    const amount = Number(bookingAmount);
+
+    if (
+      bookingAmount === undefined ||
+      bookingAmount === null ||
+      bookingAmount === "" ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      !Number.isSafeInteger(Math.round(amount * 100))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid booking amount",
+      });
+    }
+
+    const enquiry = await EventEnquiry.findById(req.params.id);
+
+    if (!enquiry) {
+      return res.status(404).json({
+        success: false,
+        message: "Event enquiry not found",
+      });
+    }
+
+    // Prevent amount changes after successful payment
+    if (enquiry.paymentStatus === "paid") {
+      return res.status(400).json({
+        success: false,
+        message: "Booking amount cannot be changed after payment",
+      });
+    }
+
+    enquiry.bookingAmount = amount;
+    enquiry.paymentStatus = "pending";
+    enquiry.paymentMethod = null;
+
+    await enquiry.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Event booking amount updated successfully",
+      enquiry,
+    });
+  } catch (error) {
+    console.error("Set Event Booking Amount Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to set event booking amount",
     });
   }
 };
@@ -201,10 +275,10 @@ const deleteEventEnquiry = async (req, res) => {
   }
 };
 
-
 module.exports = {
   createEventEnquiry,
   getAllEventEnquiries,
   updateEventEnquiryStatus,
+  setEventBookingAmount,
   deleteEventEnquiry,
 };

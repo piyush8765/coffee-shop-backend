@@ -11,6 +11,8 @@ const adminRoutes = require("./routes/adminRoutes");
 const razorpayRoutes = require("./routes/razorpayRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
 const eventEnquiryRoutes = require("./routes/eventEnquiryRoutes");
+const eventPaymentRoutes = require("./routes/eventPaymentRoutes");
+const contactRoutes = require("./routes/contactRoutes");
 const app = express();
 
 app.use(cors());
@@ -37,6 +39,10 @@ app.use("/api/razorpay", razorpayRoutes);
 app.use("/api/reviews", reviewRoutes);
 
 app.use("/api/event-enquiries", eventEnquiryRoutes);
+
+app.use("/api/event-payments", eventPaymentRoutes);
+
+app.use("/api/contact", contactRoutes);
 
 const startServer = async () => {
     await connectDB();

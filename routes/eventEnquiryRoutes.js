@@ -6,6 +6,7 @@ const {
   createEventEnquiry,
   getAllEventEnquiries,
   updateEventEnquiryStatus,
+  setEventBookingAmount,
   deleteEventEnquiry,
 } = require("../controllers/eventEnquiryController");
 
@@ -24,6 +25,14 @@ router.patch(
   protect,
   adminOnly,
   updateEventEnquiryStatus
+);
+
+// Admin: Set Event Booking Amount
+router.patch(
+  "/:id/booking-amount",
+  protect,
+  adminOnly,
+  setEventBookingAmount
 );
 
 // Admin: Delete Event Enquiry

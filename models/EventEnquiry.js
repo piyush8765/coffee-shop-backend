@@ -56,6 +56,47 @@ const eventEnquirySchema = new mongoose.Schema(
       default: "",
     },
 
+    // Event Booking Payment Details
+    bookingAmount: {
+      type: Number,
+      default: null,
+      min: 1,
+    },
+
+    paymentMethod: {
+      type: String,
+      enum: ["razorpay", "pay_at_cafe", null],
+      default: null,
+    },
+
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "paid", "failed"],
+      default: "pending",
+    },
+
+    razorpayOrderId: {
+      type: String,
+      default: "",
+    },
+
+    razorpayPaymentId: {
+      type: String,
+      default: "",
+    },
+
+    paymentUpdatedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Secure Customer Payment Link Token
+    paymentToken: {
+      type: String,
+      default: null,
+      select: false,
+    },
+
     status: {
       type: String,
       enum: ["pending", "contacted", "confirmed", "cancelled"],
